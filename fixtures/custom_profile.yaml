@@ -1,0 +1,24 @@
+name: YAML Custom Leads Profile
+description: Example YAML rule profile for CLI usage
+object_type: lead
+strip_email_plus_tag: true
+max_block_size: 200
+weights:
+  email_domain: 35
+  name_company: 30
+  phone: 20
+  address: 15
+  salesforce_id_bonus: 40
+thresholds:
+  high: 80
+  medium: 55
+  low: 35
+custom_rules:
+  - field: Custom_External_ID__c
+    mode: normalized_exact
+    weight: 25
+    effect: boost
+  - field: Do_Not_Merge_Tag__c
+    mode: normalized_exact
+    weight: 30
+    effect: penalize

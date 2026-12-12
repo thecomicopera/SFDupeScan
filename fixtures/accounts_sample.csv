@@ -1,0 +1,8 @@
+Id,Name,Website,Phone,BillingStreet,BillingCity,BillingState,BillingPostalCode,BillingCountry,Custom_External_ID__c,Annual_ARR__c
+0015f00000C3d4EAAR,"Globex Corporation",https://www.globex.com,(415) 555-0201,"500 Howard St, Fl 8",San Francisco,CA,94105,USA,ERP-AC-101,"$125,000"
+0015f00000C3d4FAAR,"The Globex Corp.",globex.com/enterprise,1-415-555-0201,"500 Howard Street, Floor 8",San Francisco,CA,94105,USA,erp-ac-101,"$127,500"
+0015f00000C3d4GAAR,"Initech, L.L.C.",https://initech.io,(512) 555-0240,4120 Freidrich Ln,Austin,TX,78744,USA,ERP-AC-205,"$84,000"
+0015f00000C3d4HAAR,"Initech Limited",http://www.initech.io,512.555.0240,4120 Freidrich Lane,Austin,TX,78744,USA,ERP-AC-205,"$85,200"
+0015f00000C3d4IAAR,"Umbrella Health Holdings Inc.",https://umbrellahealth.org,(617) 555-0288,125 High St,Boston,MA,02110,USA,ERP-AC-310,"$410,000"
+0015f00000C3d4JAAR,"Stark Industrial Solutions",https://starkindustrial.com,(310) 555-0299,10880 Malibu Point,Malibu,CA,90265,USA,ERP-AC-415,"$950,000"
+0015f00000C3d4KAAR,"",https://missingname.example,(206) 555-0211,400 Broad St,Seattle,WA,98109,USA,,""

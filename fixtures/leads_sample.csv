@@ -1,0 +1,15 @@
+Id,FirstName,LastName,Company,Email,Website,Phone,Street,City,State,PostalCode,Country,LeadSource,Custom_External_ID__c,Territory_Code__c,Do_Not_Merge_Tag__c,Notes
+00Q5f00000A1b2CEAR,Sarah,Chen,"Acme Cloud, Inc.",sarah.chen@acmecloud.io,https://www.acmecloud.io,(415) 555-0192,"100 Market St, Ste 400",San Francisco,CA,94105,USA,Web,EXT-9001,US-WEST,,"Primary enterprise prospect"
+00Q5f00000A1b2C,Sarah,Chen,Acme Cloud Incorporated,sarah.chen+webinar@acmecloud.io,acmecloud.io,+1-415-555-0192,"100 Market Street
+Suite 400",San Francisco,CA,94105-1234,USA,Webinar,ext-9001,US-WEST,,"Imported from Q4 webinar;
+multiline quoted note field"
+00Q5f00000A1b2DEAR,Sara,Chen,Acme Cloud LLC,schen@acmecloud.io,https://acmecloud.io/about,415.555.0192 ext 44,100 Market St,San Francisco,CA,94105,USA,Event,EXT-9001,US-WEST,,"Third record forming a 3-node cluster"
+00Q5f00000A1b2EEAR,Marcus,Vance,Northstar Logistics Corp.,m.vance@northstarlog.com,https://northstarlog.com,(312) 555-0144,230 N Michigan Ave,Chicago,IL,60601,USA,Partner,EXT-4410,US-MIDWEST,HOLD-REGIONAL,
+00Q5f00000A1b2FEAR,Marcus,Vance,Northstar Logistics Co.,m.vance@northstarlog.com,http://www.northstarlog.com,312-555-0144,230 North Michigan Avenue,Chicago,IL,60601,USA,Partner,EXT-4410,US-MIDWEST,HOLD-REGIONAL,"Tagged with Do_Not_Merge_Tag__c to test penalty"
+00Q5f00000A1b2GEAR,Elena,Rodriguez,Solstice BioTech Ltd.,elena@solsticebio.co,https://solsticebio.co,617-555-0177,45 Binney St,Cambridge,MA,02142,USA,Outbound,EXT-7722,US-EAST,,
+00Q5f00000A1b2HEAR,"  Elena  ",Rodriguez,SOLSTICE BIOTECH,elena@solsticebio.co,not a valid url,6175550177,45 Binney Street,Cambridge,MA,02142,USA,Referral,EXT-7722,US-EAST,,"Has leading/trailing whitespace & ALL CAPS company"
+00Q5f00000A1b2IEAR,David,Kim,,david.kim@@bad-email,https://kimventures.io,123-456-7890,88 Pine St,Seattle,WA,98101,USA,Web,,, ,"Missing Company, malformed email, dummy phone"
+00Q000000000000AAA,Priya,Patel,Horizon Analytics Inc.,priya@horizonanalytics.ai,https://horizonanalytics.ai,512-555-0188,600 Congress Ave,Austin,TX,78701,USA,Web,EXT-3100,US-SOUTH,,"Stale/placeholder all-zeros Salesforce ID"
+0035f00000B2c3DAAR,Jordan,Lee,BluePeak Systems,jordan.lee@bluepeak.io,https://bluepeak.io,206-555-0119,1201 Third Ave,Seattle,WA,98101,USA,Import,EXT-5511,US-WEST,,"Mismatched Contact 003 prefix inside a Lead export"
+00Q5f00000A1b2JXXX,Alex,Morgan,Cascade Robotics,alex@cascaderobotics.com,https://cascaderobotics.com,555,900 NW Glisan St,Portland,OR,97209,USA,Web,EXT-8820,US-WEST,,"Invalid 18-char checksum XXX + too-short phone"
+00Q5f00000A1b2KEAR,Nadia,Al-Mansoor,Meridian Health Group,nadia@meridianhealth.org,https://meridianhealth.org,(646) 555-0165,350 Fifth Ave,New York,NY,10118,USA,Web,EXT-9900,US-EAST,,"Unique clean record"

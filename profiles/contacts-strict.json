@@ -1,0 +1,30 @@
+{
+    "name": "Contacts Strict Profile",
+    "description": "High-precision Contact deduplication requiring strong email, phone, and person name agreement.",
+    "object_type": "contact",
+    "weights": {
+        "email_domain": 40,
+        "name_company": 28,
+        "phone": 22,
+        "address": 10,
+        "salesforce_id_bonus": 40
+    },
+    "thresholds": {
+        "high": 85,
+        "medium": 60,
+        "low": 40
+    },
+    "column_mapping": {},
+    "custom_rules": [
+        {
+            "field": "CRM_Legacy_Key__c",
+            "mode": "exact",
+            "weight": 25,
+            "effect": "boost",
+            "fuzzy_threshold": 0.8,
+            "numeric_tolerance": 0
+        }
+    ],
+    "strip_email_plus_tag": true,
+    "max_block_size": 250
+}

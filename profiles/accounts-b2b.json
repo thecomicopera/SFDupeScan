@@ -1,0 +1,38 @@
+{
+    "name": "B2B Accounts Profile",
+    "description": "Account deduplication emphasizing company name, website domain, billing address, DUNS, and ARR proximity.",
+    "object_type": "account",
+    "weights": {
+        "email_domain": 35,
+        "name_company": 35,
+        "phone": 15,
+        "address": 15,
+        "salesforce_id_bonus": 40
+    },
+    "thresholds": {
+        "high": 78,
+        "medium": 52,
+        "low": 32
+    },
+    "column_mapping": {},
+    "custom_rules": [
+        {
+            "field": "Custom_External_ID__c",
+            "mode": "normalized_exact",
+            "weight": 30,
+            "effect": "boost",
+            "fuzzy_threshold": 0.85,
+            "numeric_tolerance": 0
+        },
+        {
+            "field": "Annual_ARR__c",
+            "mode": "numeric_proximity",
+            "weight": 10,
+            "effect": "boost",
+            "fuzzy_threshold": 0.8,
+            "numeric_tolerance": 5000
+        }
+    ],
+    "strip_email_plus_tag": true,
+    "max_block_size": 250
+}

@@ -1,0 +1,7 @@
+/vendor/
+/.phpunit.cache/
+/.phpstan-cache/
+/storage/tmp/
+*.log
+.DS_Store
+Thumbs.db

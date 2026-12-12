@@ -1,0 +1,432 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use SfDupeScan\Config\ColumnMapping;
+use SfDupeScan\Config\ConfidenceThresholds;
+use SfDupeScan\Config\CustomFieldRule;
+use SfDupeScan\Config\CustomMatchMode;
+use SfDupeScan\Config\ProfileRepository;
+use SfDupeScan\Config\RuleEffect;
+use SfDupeScan\Config\ScanConfig;
+use SfDupeScan\Config\ScoringWeights;
+use SfDupeScan\Domain\SalesforceObjectType;
+use SfDupeScan\Domain\ScanResult;
+use SfDupeScan\Engine\ScannerEngine;
+use SfDupeScan\Export\CsvReportExporter;
+use SfDupeScan\Export\JsonReportExporter;
+
+$projectRoot = dirname(__DIR__);
+$autoloadPath = $projectRoot . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php';
+if (!is_file($autoloadPath)) {
+    fwrite(STDERR, "Error: vendor/autoload.php not found. Run 'composer install' first.\n");
+    exit(1);
+}
+require $autoloadPath;
+
+/**
+ * SFDupeScan CLI Runner (PHP 8.5)
+ */
+final class CliRunner
+{
+    private ProfileRepository $profiles;
+    private ScannerEngine $engine;
+
+    public function __construct(string $projectRoot)
+    {
+        $this->profiles = new ProfileRepository($projectRoot . DIRECTORY_SEPARATOR . 'profiles');
+        $this->engine = new ScannerEngine();
+    }
+
+    /**
+     * @param list<string> $argv
+     */
+    public function run(array $argv): int
+    {
+        $args = array_slice($argv, 1);
+        if ($args === [] || in_array('--help', $args, true) || in_array('-h', $args, true)) {
+            $this->printUsage();
+
+            return 0;
+        }
+
+        if ($args[0] === 'profiles' || in_array('--list-profiles', $args, true)) {
+            return $this->listProfiles();
+        }
+
+        if ($args[0] === 'scan') {
+            array_shift($args);
+        }
+
+        $filePath = null;
+        $profileArg = null;
+        $objectArg = null;
+        $format = 'table';
+        $section = 'all';
+        $outputPath = null;
+        $highOverride = null;
+        $mediumOverride = null;
+        $lowOverride = null;
+        $weightsOverride = null;
+        $stripPlusOverride = null;
+        $maxBlockOverride = null;
+        /** @var array<string, string> $manualMaps */
+        $manualMaps = [];
+        /** @var list<CustomFieldRule> $cliCustomRules */
+        $cliCustomRules = [];
+
+        foreach ($args as $arg) {
+            if (str_starts_with($arg, '--profile=')) {
+                $profileArg = substr($arg, 10);
+            } elseif (str_starts_with($arg, '--object=')) {
+                $objectArg = substr($arg, 9);
+            } elseif (str_starts_with($arg, '--format=')) {
+                $format = strtolower(substr($arg, 9));
+            } elseif (str_starts_with($arg, '--section=')) {
+                $section = strtolower(substr($arg, 10));
+            } elseif (str_starts_with($arg, '--output=')) {
+                $outputPath = substr($arg, 9);
+            } elseif (str_starts_with($arg, '--high=')) {
+                $highOverride = (float) substr($arg, 7);
+            } elseif (str_starts_with($arg, '--medium=')) {
+                $mediumOverride = (float) substr($arg, 9);
+            } elseif (str_starts_with($arg, '--low=')) {
+                $lowOverride = (float) substr($arg, 6);
+            } elseif (str_starts_with($arg, '--weights=')) {
+                $weightsOverride = substr($arg, 10);
+            } elseif (str_starts_with($arg, '--max-block=')) {
+                $maxBlockOverride = max(2, (int) substr($arg, 12));
+            } elseif ($arg === '--no-strip-plus') {
+                $stripPlusOverride = false;
+            } elseif (str_starts_with($arg, '--map=')) {
+                $spec = substr($arg, 6);
+                $parts = explode(':', $spec, 2);
+                if (count($parts) === 2) {
+                    $manualMaps[trim($parts[0])] = trim($parts[1]);
+                }
+            } elseif (str_starts_with($arg, '--custom-rule=')) {
+                $cliCustomRules[] = $this->parseCustomRuleSpec(substr($arg, 14));
+            } elseif (!str_starts_with($arg, '-') && $filePath === null) {
+                $filePath = $arg;
+            } else {
+                fwrite(STDERR, "Unknown option: {$arg}\n");
+
+                return 2;
+            }
+        }
+
+        if ($filePath === null) {
+            fwrite(STDERR, "Error: Please provide a CSV file path to scan.\n\n");
+            $this->printUsage();
+
+            return 2;
+        }
+
+        try {
+            $config = $this->buildConfig(
+                profileArg: $profileArg,
+                objectArg: $objectArg,
+                manualMaps: $manualMaps,
+                cliCustomRules: $cliCustomRules,
+                highOverride: $highOverride,
+                mediumOverride: $mediumOverride,
+                lowOverride: $lowOverride,
+                weightsOverride: $weightsOverride,
+                stripPlusOverride: $stripPlusOverride,
+                maxBlockOverride: $maxBlockOverride,
+            );
+
+            $result = $this->engine->scanFile($filePath, $config);
+            $this->outputResult($result, $format, $section, $outputPath);
+
+            return 0;
+        } catch (\Throwable $e) {
+            fwrite(STDERR, 'Error: ' . $e->getMessage() . "\n");
+
+            return 1;
+        }
+    }
+
+    /**
+     * @param array<string, string> $manualMaps
+     * @param list<CustomFieldRule> $cliCustomRules
+     */
+    private function buildConfig(
+        ?string $profileArg,
+        ?string $objectArg,
+        array $manualMaps,
+        array $cliCustomRules,
+        ?float $highOverride,
+        ?float $mediumOverride,
+        ?float $lowOverride,
+        ?string $weightsOverride,
+        ?bool $stripPlusOverride,
+        ?int $maxBlockOverride,
+    ): ScanConfig {
+        $base = new ScanConfig();
+        if ($profileArg !== null && $profileArg !== '') {
+            $base = is_file($profileArg)
+                ? $this->profiles->loadFromPath($profileArg)
+                : $this->profiles->loadBySlug($profileArg);
+        }
+
+        $objectType = $objectArg !== null
+            ? (SalesforceObjectType::tryFrom(strtolower($objectArg)) ?? throw new \InvalidArgumentException("Invalid object type: {$objectArg}"))
+            : $base->objectType;
+
+        $weights = $base->weights;
+        if ($weightsOverride !== null) {
+            $wArr = $weights->toArray();
+            foreach (explode(',', $weightsOverride) as $kv) {
+                $parts = explode(':', $kv, 2);
+                if (count($parts) !== 2) {
+                    continue;
+                }
+                $k = strtolower(trim($parts[0]));
+                $v = (float) trim($parts[1]);
+                match ($k) {
+                    'email', 'email_domain' => $wArr['email_domain'] = $v,
+                    'name', 'company', 'name_company' => $wArr['name_company'] = $v,
+                    'phone' => $wArr['phone'] = $v,
+                    'address' => $wArr['address'] = $v,
+                    'id', 'sfid', 'salesforce_id_bonus' => $wArr['salesforce_id_bonus'] = $v,
+                    default => null,
+                };
+            }
+            $weights = ScoringWeights::fromArray($wArr);
+        }
+
+        $thresholds = ConfidenceThresholds::fromArray([
+            'high' => $highOverride ?? $base->thresholds->high,
+            'medium' => $mediumOverride ?? $base->thresholds->medium,
+            'low' => $lowOverride ?? $base->thresholds->low,
+        ]);
+
+        $mapping = $manualMaps !== []
+            ? $base->columnMapping->withOverrides(ColumnMapping::fromArray($manualMaps))
+            : $base->columnMapping;
+
+        return new ScanConfig(
+            name: $base->name,
+            description: $base->description,
+            objectType: $objectType,
+            weights: $weights,
+            thresholds: $thresholds,
+            columnMapping: $mapping,
+            customRules: [...$base->customRules, ...$cliCustomRules],
+            stripEmailPlusTag: $stripPlusOverride ?? $base->stripEmailPlusTag,
+            maxBlockSize: $maxBlockOverride ?? $base->maxBlockSize,
+        );
+    }
+
+    /**
+     * Format: Field:mode:weight[:effect[:toleranceOrThreshold]]
+     */
+    private function parseCustomRuleSpec(string $spec): CustomFieldRule
+    {
+        $parts = explode(':', $spec);
+        if (count($parts) < 3) {
+            throw new \InvalidArgumentException("Invalid --custom-rule syntax '{$spec}'. Expected Field:mode:weight[:boost|penalize[:param]].");
+        }
+
+        $field = trim($parts[0]);
+        $mode = CustomMatchMode::tryFrom(strtolower(trim($parts[1])))
+            ?? throw new \InvalidArgumentException("Unknown custom match mode: {$parts[1]}");
+        $weight = (float) $parts[2];
+        $effect = isset($parts[3])
+            ? (RuleEffect::tryFrom(strtolower(trim($parts[3]))) ?? RuleEffect::Boost)
+            : RuleEffect::Boost;
+
+        $fuzzyThreshold = 0.75;
+        $numericTolerance = 5.0;
+        if (isset($parts[4]) && is_numeric($parts[4])) {
+            if ($mode === CustomMatchMode::NumericProximity) {
+                $numericTolerance = (float) $parts[4];
+            } else {
+                $fuzzyThreshold = (float) $parts[4];
+            }
+        }
+
+        return new CustomFieldRule(
+            field: $field,
+            mode: $mode,
+            weight: $weight,
+            effect: $effect,
+            fuzzyThreshold: $fuzzyThreshold,
+            numericTolerance: $numericTolerance,
+        );
+    }
+
+    private function outputResult(ScanResult $result, string $format, string $section, ?string $outputPath): void
+    {
+        if ($format === 'json') {
+            $exporter = new JsonReportExporter();
+            if ($outputPath !== null) {
+                $exporter->writeToFile($result, $outputPath);
+                fwrite(STDOUT, "JSON report written to {$outputPath}\n");
+            } else {
+                fwrite(STDOUT, $exporter->encode($result) . "\n");
+            }
+
+            return;
+        }
+
+        if ($format === 'csv') {
+            $exporter = new CsvReportExporter();
+            if ($outputPath !== null) {
+                $exporter->writeToFile($result, $outputPath, $section);
+                fwrite(STDOUT, "CSV report written to {$outputPath}\n");
+            } else {
+                $exporter->writeToStream($result, STDOUT, $section);
+            }
+
+            return;
+        }
+
+        $this->renderTableSummary($result);
+    }
+
+    private function renderTableSummary(ScanResult $result): void
+    {
+        $s = $result->stats;
+        fwrite(STDOUT, "\n=== SFDupeScan Report ===\n");
+        fwrite(STDOUT, sprintf("Source:      %s\n", $result->sourceName));
+        fwrite(STDOUT, sprintf("Object Type: %s (Profile: %s)\n", $result->detectedObjectType->label(), $result->config->name));
+        fwrite(STDOUT, sprintf("Rows:        %d | Pairs Evaluated: %d / %d (%.1f%% blocking reduction)\n",
+            $s->totalRows,
+            $s->candidatePairsEvaluated,
+            $s->totalPossiblePairs,
+            $s->blockingReductionPercent(),
+        ));
+        fwrite(STDOUT, sprintf("Duplicates:  %d pairs (%d High, %d Medium, %d Low) in %d clusters\n",
+            $s->flaggedPairs,
+            $s->highConfidencePairs,
+            $s->mediumConfidencePairs,
+            $s->lowConfidencePairs,
+            $s->clusterCount,
+        ));
+        fwrite(STDOUT, sprintf("Data Quality:%d issues (%d Errors, %d Warnings, %d Info)\n",
+            $s->qualityIssueCount,
+            $s->errorIssueCount,
+            $s->warningIssueCount,
+            $s->infoIssueCount,
+        ));
+        fwrite(STDOUT, sprintf("Performance: %.2f ms | Peak Mem: %.2f MB\n",
+            $s->durationMs,
+            $s->peakMemoryBytes / 1_048_576,
+        ));
+
+        if ($result->pairs !== []) {
+            fwrite(STDOUT, "\n--- Flagged Duplicate Pairs ---\n");
+            foreach ($result->pairs as $pair) {
+                fwrite(STDOUT, sprintf(
+                    "[%-6s %5.1f] Row %-4d (%s)  <->  Row %-4d (%s)\n",
+                    strtoupper($pair->confidence->value),
+                    $pair->score,
+                    $pair->left->rowNumber,
+                    $pair->left->displayLabel(),
+                    $pair->right->rowNumber,
+                    $pair->right->displayLabel(),
+                ));
+                foreach ($pair->breakdown as $item) {
+                    $sign = $item->points >= 0 ? '+' : '';
+                    fwrite(STDOUT, sprintf("    %s%-5.1f  %-32s %s\n", $sign, $item->points, $item->label, $item->reason));
+                }
+            }
+        }
+
+        if ($result->clusters !== []) {
+            fwrite(STDOUT, "\n--- Duplicate Clusters ---\n");
+            foreach ($result->clusters as $cluster) {
+                $rows = implode(', ', array_map(static fn ($r): string => '#' . $r->rowNumber, $cluster->records));
+                fwrite(STDOUT, sprintf(
+                    "Cluster #%-3d [%-6s max %.1f] %d records (%s) | Suggested master: Row #%d\n",
+                    $cluster->clusterId,
+                    strtoupper($cluster->confidence->value),
+                    $cluster->maxScore,
+                    count($cluster->records),
+                    $rows,
+                    $cluster->suggestedMasterRow,
+                ));
+            }
+        }
+
+        if ($result->qualityIssues !== []) {
+            fwrite(STDOUT, "\n--- Data Quality Issues ---\n");
+            foreach ($result->qualityIssues as $issue) {
+                fwrite(STDOUT, sprintf(
+                    "[%-7s] Row %-4d (%s) %-22s %s\n",
+                    strtoupper($issue->severity->value),
+                    $issue->rowNumber,
+                    $issue->recordId,
+                    $issue->code->value,
+                    $issue->message,
+                ));
+            }
+        }
+
+        fwrite(STDOUT, "\n");
+    }
+
+    private function listProfiles(): int
+    {
+        $profiles = $this->profiles->listProfiles();
+        if ($profiles === []) {
+            fwrite(STDOUT, "No saved profiles found.\n");
+
+            return 0;
+        }
+
+        fwrite(STDOUT, "Available Rule Profiles:\n");
+        foreach ($profiles as $p) {
+            fwrite(STDOUT, sprintf(
+                "  %-22s %-24s [%-7s] (%d custom rules) - %s\n",
+                $p['slug'],
+                $p['name'],
+                $p['object_type'],
+                $p['custom_rule_count'],
+                $p['description'],
+            ));
+        }
+
+        return 0;
+    }
+
+    private function printUsage(): void
+    {
+        $usage = <<<'TXT'
+SFDupeScan — Salesforce CSV Duplicate & Data-Quality Scanner (PHP 8.5)
+
+Usage:
+  php bin/sf-dupescan scan <file.csv> [options]
+  php bin/sf-dupescan profiles
+
+Options:
+  --profile=<slug|path>        Load a saved JSON profile slug or a .json/.yaml file path
+  --object=<type>              Object type: auto, lead, contact, account, generic
+  --map=<role>:<Header>        Override column mapping (repeatable), e.g. --map=email:Work_Email__c
+  --custom-rule=<spec>         Add custom field rule (repeatable):
+                               Field:mode:weight[:boost|penalize[:param]]
+                               Modes: exact, normalized_exact, fuzzy, numeric_proximity, contains
+  --weights=<list>             Comma-separated weights: email:35,name:30,phone:20,address:15,id:40
+  --high=<n> --medium=<n> --low=<n>  Confidence score thresholds (0-100)
+  --no-strip-plus              Keep +tag suffixes during email normalization
+  --max-block=<n>              Max bucket size before skipping super-blocks (default: 250)
+  --format=<fmt>               Output format: table (default), json, csv
+  --section=<sec>              CSV section: all (default), pairs, quality
+  --output=<path>              Write json/csv report to file instead of stdout
+  -h, --help                   Show this help message
+
+Examples:
+  php bin/sf-dupescan scan fixtures/leads_sample.csv --profile=default-leads
+  php bin/sf-dupescan scan fixtures/accounts_sample.csv --profile=accounts-b2b --format=csv --output=report.csv
+  php bin/sf-dupescan scan fixtures/leads_sample.csv --custom-rule=Custom_External_ID__c:normalized_exact:25:boost
+
+TXT;
+        fwrite(STDOUT, $usage);
+    }
+}
+
+$runner = new CliRunner($projectRoot);
+exit($runner->run($argv));

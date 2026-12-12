@@ -1,0 +1,46 @@
+{
+    "name": "Default Leads Profile",
+    "description": "Balanced Salesforce Lead deduplication with External ID boost and merge-exclusion penalty support.",
+    "object_type": "lead",
+    "weights": {
+        "email_domain": 35,
+        "name_company": 30,
+        "phone": 20,
+        "address": 15,
+        "salesforce_id_bonus": 40
+    },
+    "thresholds": {
+        "high": 80,
+        "medium": 55,
+        "low": 35
+    },
+    "column_mapping": {},
+    "custom_rules": [
+        {
+            "field": "Custom_External_ID__c",
+            "mode": "normalized_exact",
+            "weight": 25,
+            "effect": "boost",
+            "fuzzy_threshold": 0.8,
+            "numeric_tolerance": 0
+        },
+        {
+            "field": "Territory_Code__c",
+            "mode": "exact",
+            "weight": 8,
+            "effect": "boost",
+            "fuzzy_threshold": 0.8,
+            "numeric_tolerance": 0
+        },
+        {
+            "field": "Do_Not_Merge_Tag__c",
+            "mode": "normalized_exact",
+            "weight": 30,
+            "effect": "penalize",
+            "fuzzy_threshold": 0.8,
+            "numeric_tolerance": 0
+        }
+    ],
+    "strip_email_plus_tag": true,
+    "max_block_size": 250
+}

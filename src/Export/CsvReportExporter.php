@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Export;
 
+use NoDiscard;
 use RuntimeException;
 use SfDupeScan\Domain\ScanResult;
 
@@ -338,11 +339,22 @@ final readonly class CsvReportExporter
     }
 
     /**
-     * Prevent Excel/Sheets CSV formula injection when exporting untrusted CSV values.
+     * Prevent Excel/Sheets/Calc CSV formula injection when exporting untrusted CSV values.
+     * Neutralizes direct formula triggers (=, +, -, @, |), leading control characters (\t, \r, \n),
+     * and leading ASCII/Unicode whitespace followed by a formula trigger.
      */
-    private static function neutralizeCell(string $value): string
+    #[NoDiscard]
+    public static function neutralizeCell(string $value): string
     {
-        if ($value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+        if ($value === '') {
+            return '';
+        }
+
+        if (
+            in_array($value[0], ['=', '+', '-', '@', '|', "\t", "\r", "\n"], true)
+            || preg_match('/^[\x00-\x20]*[=+\-@|]/', $value) === 1
+            || preg_match('/^\s*[=+\-@|]/u', $value) === 1
+        ) {
             return "'" . $value;
         }
 

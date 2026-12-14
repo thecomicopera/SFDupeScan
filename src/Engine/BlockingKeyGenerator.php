@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Engine;
 
-use NoDiscard;
 use SfDupeScan\Config\CustomFieldRule;
 use SfDupeScan\Config\CustomMatchMode;
 use SfDupeScan\Domain\Address;
@@ -27,7 +26,6 @@ final readonly class BlockingKeyGenerator
      * @param list<CustomFieldRule> $customRules
      * @return list<string>
      */
-    #[NoDiscard]
     public function generate(
         ?string $canonicalId18,
         string $normalizedFullName,

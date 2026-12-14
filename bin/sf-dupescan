@@ -18,15 +18,10 @@ use SfDupeScan\Export\CsvReportExporter;
 use SfDupeScan\Export\JsonReportExporter;
 
 $projectRoot = dirname(__DIR__);
-$autoloadPath = $projectRoot . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php';
-if (!is_file($autoloadPath)) {
-    fwrite(STDERR, "Error: vendor/autoload.php not found. Run 'composer install' first.\n");
-    exit(1);
-}
-require $autoloadPath;
+require $projectRoot . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . 'bootstrap.php';
 
 /**
- * SFDupeScan CLI Runner (PHP 8.5)
+ * SFDupeScan CLI Runner (PHP 8.2+)
  */
 final class CliRunner
 {
@@ -396,7 +391,7 @@ final class CliRunner
     private function printUsage(): void
     {
         $usage = <<<'TXT'
-SFDupeScan — Salesforce CSV Duplicate & Data-Quality Scanner (PHP 8.5)
+SFDupeScan — Salesforce CSV Duplicate & Data-Quality Scanner (PHP 8.2+)
 
 Usage:
   php bin/sf-dupescan scan <file.csv> [options]

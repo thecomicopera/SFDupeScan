@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Engine;
 
-use NoDiscard;
 use SfDupeScan\Config\ColumnMapping;
 use SfDupeScan\Csv\CsvRow;
 use SfDupeScan\Domain\FieldRole;
@@ -43,7 +42,6 @@ final class DataQualityAnalyzer
     /**
      * @return list<QualityIssue>
      */
-    #[NoDiscard]
     public function analyzeRecord(
         CsvRow $rawRow,
         IndexedRecord $record,
@@ -89,7 +87,7 @@ final class DataQualityAnalyzer
             }
         }
 
-        // 5. Website URL syntax (powered by PHP 8.5 URI extension)
+        // 5. Website URL syntax
         if ($record->rawWebsite !== '' && !$this->normalizer->isValidWebsiteUrl($record->rawWebsite)) {
             $issues[] = new QualityIssue(
                 rowNumber: $rowNum,

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Config;
 
-use NoDiscard;
 use SfDupeScan\Domain\ConfidenceLevel;
 
 final readonly class ConfidenceThresholds
@@ -19,7 +18,6 @@ final readonly class ConfidenceThresholds
         }
     }
 
-    #[NoDiscard]
     public function classify(float $score): ConfidenceLevel
     {
         return match (true) {
@@ -45,7 +43,6 @@ final readonly class ConfidenceThresholds
     /**
      * @param array<string, mixed> $data
      */
-    #[NoDiscard]
     public static function fromArray(array $data): self
     {
         $low = min(100.0, max(0.0, (float) ($data['low'] ?? 35.0)));

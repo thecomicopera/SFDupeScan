@@ -1,15 +1,13 @@
 {
     "name": "sfdupescan/sf-dupescan",
-    "description": "Salesforce CSV duplicate and data-quality scanner web/CLI application targeting PHP 8.5.13",
+    "description": "Zero-dependency Salesforce CSV duplicate and data-quality scanner web/CLI application for PHP 8.2+",
     "type": "project",
     "license": "MIT",
     "require": {
-        "php": "^8.5",
-        "ext-json": "*",
-        "ext-uri": "*"
+        "php": "^8.2"
     },
     "require-dev": {
-        "phpunit/phpunit": "^12.0",
+        "phpunit/phpunit": "^11.0 || ^12.0",
         "phpstan/phpstan": "^2.1"
     },
     "autoload": {
@@ -26,6 +24,7 @@
         "bin/sf-dupescan"
     ],
     "scripts": {
+        "selftest": "php bin/selftest",
         "test": "phpunit",
         "stan": "phpstan analyse -c config/phpstan.neon",
         "serve": "php -S 127.0.0.1:8085 -t public public/index.php"

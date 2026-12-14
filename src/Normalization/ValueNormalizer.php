@@ -4,16 +4,12 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Normalization;
 
-use NoDiscard;
 use SfDupeScan\Domain\Address;
-use Uri\InvalidUriException;
-use Uri\Rfc3986\Uri as Rfc3986Uri;
-use Uri\WhatWg\InvalidUrlException;
-use Uri\WhatWg\Url as WhatWgUrl;
 
 /**
  * Normalizes strings, organization names, emails, URLs/domains, phones, and addresses.
- * Uses PHP 8.5 pipe operator (|>) and native URI extension (Uri\WhatWg\Url).
+ * Zero external extension requirements — uses built-in PHP 8.2+ primitives (with opportunistic
+ * mbstring/iconv support when loaded).
  */
 final readonly class ValueNormalizer
 {
@@ -22,7 +18,7 @@ final readonly class ValueNormalizer
      *
      * @var array<string, true>
      */
-    private const array FREE_EMAIL_DOMAINS = [
+    private const FREE_EMAIL_DOMAINS = [
         'gmail.com' => true,
         'googlemail.com' => true,
         'yahoo.com' => true,
@@ -49,7 +45,7 @@ final readonly class ValueNormalizer
      *
      * @var list<string>
      */
-    private const array COMPANY_SUFFIXES = [
+    private const COMPANY_SUFFIXES = [
         'incorporated',
         'corporation',
         'company',
@@ -84,7 +80,7 @@ final readonly class ValueNormalizer
      *
      * @var array<string, string>
      */
-    private const array STREET_ABBREVIATIONS = [
+    private const STREET_ABBREVIATIONS = [
         'st' => 'street',
         'str' => 'street',
         'ave' => 'avenue',
@@ -112,15 +108,13 @@ final readonly class ValueNormalizer
         'sw' => 'southwest',
     ];
 
-    #[NoDiscard]
     public function normalizeWhitespace(string $value): string
     {
-        return $value
-            |> trim(...)
-            |> (static fn (string $s): string => preg_replace('/\s+/u', ' ', $s) ?? $s);
+        $trimmed = trim($value);
+
+        return preg_replace('/\s+/u', ' ', $trimmed) ?? $trimmed;
     }
 
-    #[NoDiscard]
     public function toLower(string $value): string
     {
         if (function_exists('mb_strtolower')) {
@@ -130,7 +124,6 @@ final readonly class ValueNormalizer
         return strtolower($value);
     }
 
-    #[NoDiscard]
     public function transliterateAscii(string $value): string
     {
         if ($value === '' || preg_match('/[^\x20-\x7E]/', $value) !== 1) {
@@ -147,21 +140,19 @@ final readonly class ValueNormalizer
         return $value;
     }
 
-    #[NoDiscard]
     public function normalizeText(string $value): string
     {
-        return $value
-            |> $this->normalizeWhitespace(...)
-            |> $this->transliterateAscii(...)
-            |> $this->toLower(...)
-            |> (static fn (string $s): string => preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $s) ?? $s)
-            |> $this->normalizeWhitespace(...);
+        $s = $this->normalizeWhitespace($value);
+        $s = $this->transliterateAscii($s);
+        $s = $this->toLower($s);
+        $s = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $s) ?? $s;
+
+        return $this->normalizeWhitespace($s);
     }
 
     /**
-     * Normalize a person's name (handles "Last, First" order cleanly as well as punctuation/diacritics).
+     * Normalize a person's name (handles punctuation, diacritics, and honorifics/suffixes).
      */
-    #[NoDiscard]
     public function normalizeName(string $value): string
     {
         $cleaned = $this->normalizeWhitespace($value);
@@ -169,12 +160,10 @@ final readonly class ValueNormalizer
             return '';
         }
 
-        // Strip common honorifics/prefixes and personal suffixes
-        $normalized = $cleaned
-            |> $this->transliterateAscii(...)
-            |> $this->toLower(...)
-            |> (static fn (string $s): string => preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $s) ?? $s)
-            |> $this->normalizeWhitespace(...);
+        $normalized = $this->transliterateAscii($cleaned);
+        $normalized = $this->toLower($normalized);
+        $normalized = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $normalized) ?? $normalized;
+        $normalized = $this->normalizeWhitespace($normalized);
 
         $tokens = array_values(array_filter(
             explode(' ', $normalized),
@@ -188,18 +177,16 @@ final readonly class ValueNormalizer
      * Normalize an organization/company name: lowercase, strip punctuation, normalize ampersands,
      * and remove trailing corporate suffixes (Inc., LLC, Corp., Co., Ltd., etc.).
      */
-    #[NoDiscard]
     public function normalizeCompany(string $value): string
     {
-        $cleaned = $value
-            |> $this->normalizeWhitespace(...)
-            |> $this->transliterateAscii(...)
-            |> $this->toLower(...)
-            |> (static fn (string $s): string => str_replace('&', ' and ', $s))
-            // Collapse dotted initialisms like L.L.C. -> llc, U.S.A. -> usa before stripping punctuation
-            |> (static fn (string $s): string => preg_replace('/\b([a-z])\.(?=[a-z]\b)/', '$1', $s) ?? $s)
-            |> (static fn (string $s): string => preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $s) ?? $s)
-            |> $this->normalizeWhitespace(...);
+        $cleaned = $this->normalizeWhitespace($value);
+        $cleaned = $this->transliterateAscii($cleaned);
+        $cleaned = $this->toLower($cleaned);
+        $cleaned = str_replace('&', ' and ', $cleaned);
+        // Collapse dotted initialisms like L.L.C. -> llc, U.S.A. -> usa before stripping punctuation
+        $cleaned = preg_replace('/\b([a-z])\.(?=[a-z]\b)/', '$1', $cleaned) ?? $cleaned;
+        $cleaned = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $cleaned) ?? $cleaned;
+        $cleaned = $this->normalizeWhitespace($cleaned);
 
         if ($cleaned === '') {
             return '';
@@ -213,7 +200,7 @@ final readonly class ValueNormalizer
 
         // Strip trailing corporate suffixes, preserving at least one meaningful token
         while (count($tokens) > 1) {
-            $last = array_last($tokens);
+            $last = $tokens[count($tokens) - 1];
             if (in_array($last, self::COMPANY_SUFFIXES, true)) {
                 array_pop($tokens);
                 continue;
@@ -227,7 +214,6 @@ final readonly class ValueNormalizer
     /**
      * Normalize a phone number to digits only, stripping extensions and normalizing US leading "1".
      */
-    #[NoDiscard]
     public function normalizePhone(string $value): string
     {
         $trimmed = $this->normalizeWhitespace($value);
@@ -250,7 +236,6 @@ final readonly class ValueNormalizer
     /**
      * Normalize an email address, optionally stripping "+tag" sub-addressing and extracting domain info.
      */
-    #[NoDiscard]
     public function normalizeEmail(string $value, bool $stripPlusTag = true): ?NormalizedEmail
     {
         $raw = trim($value);
@@ -308,13 +293,12 @@ final readonly class ValueNormalizer
     }
 
     /**
-     * Extract a normalized lowercase domain from a website URL (or email) using PHP 8.5's native URI extension.
+     * Extract a normalized lowercase domain from a website URL (or email) using standard PHP parse_url().
      */
-    #[NoDiscard]
     public function extractDomain(string $urlOrEmail): string
     {
         $candidate = trim($urlOrEmail);
-        if ($candidate === '') {
+        if ($candidate === '' || preg_match('/\s/', $candidate) === 1) {
             return '';
         }
 
@@ -330,39 +314,28 @@ final readonly class ValueNormalizer
             ? $candidate
             : 'https://' . ltrim($candidate, '/');
 
-        $host = null;
-
-        try {
-            $url = new WhatWgUrl($withScheme);
-            $host = $url->getAsciiHost();
-        } catch (InvalidUrlException) {
-            try {
-                $rfcUri = new Rfc3986Uri($withScheme);
-                $host = $rfcUri->getHost();
-            } catch (InvalidUriException) {
-                return '';
-            }
-        }
-
-        if ($host === null || $host === '') {
+        $host = parse_url($withScheme, PHP_URL_HOST);
+        if (!is_string($host) || $host === '') {
             return '';
         }
 
-        $normalizedHost = $host
-            |> trim(...)
-            |> $this->toLower(...)
-            |> (static fn (string $h): string => rtrim($h, '.'))
-            |> (static fn (string $h): string => str_starts_with($h, 'www.') ? substr($h, 4) : $h);
+        $normalizedHost = rtrim($this->toLower(trim($host)), '.');
+        if (str_starts_with($normalizedHost, 'www.')) {
+            $normalizedHost = substr($normalizedHost, 4);
+        }
 
-        // Must contain at least one dot to be a valid registrable domain (avoid "localhost" or stray words)
-        if (!str_contains($normalizedHost, '.') || preg_match('/^[a-z0-9.-]+$/', $normalizedHost) !== 1) {
+        // Validate domain syntax: must have at least one dot, no empty labels, valid RFC 1035 hostname characters
+        if (
+            !str_contains($normalizedHost, '.')
+            || str_contains($normalizedHost, '..')
+            || preg_match('/^[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?)+$/', $normalizedHost) !== 1
+        ) {
             return '';
         }
 
         return $normalizedHost;
     }
 
-    #[NoDiscard]
     public function isValidWebsiteUrl(string $website): bool
     {
         $trimmed = trim($website);
@@ -380,20 +353,18 @@ final readonly class ValueNormalizer
         }
 
         $parts = explode('.', $domain);
-        $tld = array_last($parts);
+        $tld = $parts[count($parts) - 1];
 
         return strlen($tld) >= 2 && ctype_alpha($tld);
     }
 
-    #[NoDiscard]
     public function normalizeStreet(string $street): string
     {
-        $base = $street
-            |> $this->normalizeWhitespace(...)
-            |> $this->transliterateAscii(...)
-            |> $this->toLower(...)
-            |> (static fn (string $s): string => preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $s) ?? $s)
-            |> $this->normalizeWhitespace(...);
+        $base = $this->normalizeWhitespace($street);
+        $base = $this->transliterateAscii($base);
+        $base = $this->toLower($base);
+        $base = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $base) ?? $base;
+        $base = $this->normalizeWhitespace($base);
 
         if ($base === '') {
             return '';
@@ -407,13 +378,10 @@ final readonly class ValueNormalizer
         return implode(' ', $tokens);
     }
 
-    #[NoDiscard]
     public function normalizePostalCode(string $postalCode): string
     {
-        $cleaned = $postalCode
-            |> $this->normalizeWhitespace(...)
-            |> $this->toLower(...)
-            |> (static fn (string $s): string => preg_replace('/[^a-z0-9]/', '', $s) ?? $s);
+        $cleaned = $this->toLower($this->normalizeWhitespace($postalCode));
+        $cleaned = preg_replace('/[^a-z0-9]/', '', $cleaned) ?? $cleaned;
 
         // US ZIP+4: truncate to 5-digit primary ZIP for consistent matching
         if (strlen($cleaned) === 9 && ctype_digit($cleaned)) {
@@ -423,7 +391,6 @@ final readonly class ValueNormalizer
         return $cleaned;
     }
 
-    #[NoDiscard]
     public function normalizeAddress(Address $address): Address
     {
         return new Address(
@@ -435,7 +402,6 @@ final readonly class ValueNormalizer
         );
     }
 
-    #[NoDiscard]
     public function isFreeEmailDomain(string $domain): bool
     {
         return isset(self::FREE_EMAIL_DOMAINS[$this->toLower(trim($domain))]);

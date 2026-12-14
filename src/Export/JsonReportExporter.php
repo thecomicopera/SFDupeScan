@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace SfDupeScan\Export;
 
 use JsonException;
-use NoDiscard;
 use RuntimeException;
 use SfDupeScan\Domain\ScanResult;
 
 final readonly class JsonReportExporter
 {
-    #[NoDiscard]
     public function encode(ScanResult $result, bool $pretty = true): string
     {
         $flags = JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
@@ -22,7 +20,7 @@ final readonly class JsonReportExporter
         try {
             return json_encode([
                 'generated_at' => gmdate('c'),
-                'scanner' => 'SFDupeScan PHP 8.5',
+                'scanner' => 'SFDupeScan',
                 'result' => $result->toArray(),
             ], $flags);
         } catch (JsonException $e) {

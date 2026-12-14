@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Engine;
 
-use NoDiscard;
 use SfDupeScan\Domain\ConfidenceLevel;
 use SfDupeScan\Domain\DuplicateCluster;
 use SfDupeScan\Domain\DuplicatePair;
@@ -20,7 +19,6 @@ final readonly class ClusterBuilder
      * @param list<DuplicatePair> $pairs
      * @return list<DuplicateCluster>
      */
-    #[NoDiscard]
     public function build(array $pairs): array
     {
         if ($pairs === []) {

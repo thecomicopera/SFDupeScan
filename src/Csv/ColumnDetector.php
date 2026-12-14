@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Csv;
 
-use NoDiscard;
 use SfDupeScan\Config\ColumnMapping;
 use SfDupeScan\Domain\FieldRole;
 use SfDupeScan\Domain\SalesforceObjectType;
@@ -21,7 +20,7 @@ final readonly class ColumnDetector
      *
      * @var array<string, list<string>>
      */
-    private const array ROLE_ALIASES = [
+    private const ROLE_ALIASES = [
         'id' => ['id', 'recordid', 'salesforceid', 'sfid', 'leadid', 'contactid', 'accountid', 'casafeid'],
         'first_name' => ['firstname', 'first', 'fname', 'givenname'],
         'last_name' => ['lastname', 'last', 'lname', 'surname', 'familyname'],
@@ -44,7 +43,6 @@ final readonly class ColumnDetector
      * @param list<string>                $headers
      * @param list<array<string, string>> $sampleRows
      */
-    #[NoDiscard]
     public function detectObjectType(array $headers, array $sampleRows = []): SalesforceObjectType
     {
         $normalizedHeaders = array_map(self::normalizeHeaderKey(...), $headers);
@@ -122,7 +120,6 @@ final readonly class ColumnDetector
      *
      * @param list<string> $headers
      */
-    #[NoDiscard]
     public function detectMapping(
         array $headers,
         SalesforceObjectType $objectType,
@@ -193,9 +190,8 @@ final readonly class ColumnDetector
 
     private static function normalizeHeaderKey(string $header): string
     {
-        return $header
-            |> trim(...)
-            |> strtolower(...)
-            |> (static fn (string $s): string => preg_replace('/[^a-z0-9]+/', '', $s) ?? $s);
+        $lower = strtolower(trim($header));
+
+        return preg_replace('/[^a-z0-9]+/', '', $lower) ?? $lower;
     }
 }

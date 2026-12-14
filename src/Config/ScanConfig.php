@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Config;
 
-use NoDiscard;
 use SfDupeScan\Domain\SalesforceObjectType;
 
 final readonly class ScanConfig
@@ -52,7 +51,6 @@ final readonly class ScanConfig
     /**
      * @param array<string, mixed> $data
      */
-    #[NoDiscard]
     public static function fromArray(array $data): self
     {
         $objectType = SalesforceObjectType::tryFrom((string) ($data['object_type'] ?? 'auto'))

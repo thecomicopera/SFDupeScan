@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Config;
 
-use NoDiscard;
-
 /**
  * Runtime-configurable custom field scoring rule matching any CSV column header
  * (e.g., Salesforce custom API fields like Custom_External_ID__c).
@@ -46,7 +44,6 @@ final readonly class CustomFieldRule
     /**
      * @param array<string, mixed> $data
      */
-    #[NoDiscard]
     public static function fromArray(array $data): self
     {
         $field = trim((string) ($data['field'] ?? ''));

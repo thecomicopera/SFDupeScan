@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Engine;
 
-use NoDiscard;
 use SfDupeScan\Config\ColumnMapping;
 use SfDupeScan\Config\ScanConfig;
 use SfDupeScan\Csv\ColumnDetector;
@@ -41,7 +40,6 @@ final readonly class ScannerEngine
     ) {
     }
 
-    #[NoDiscard]
     public function scanFile(
         string $filePath,
         ScanConfig $config = new ScanConfig(),
@@ -226,8 +224,8 @@ final readonly class ScannerEngine
             $rawFull = trim($rawFirst . ' ' . $rawLast);
         } elseif ($rawFull !== '' && $rawLast === '' && str_contains($rawFull, ' ')) {
             $nameParts = explode(' ', $rawFull);
-            $rawLast = array_last($nameParts);
-            $rawFirst = $rawFirst !== '' ? $rawFirst : array_first($nameParts);
+            $rawLast = $nameParts[count($nameParts) - 1];
+            $rawFirst = $rawFirst !== '' ? $rawFirst : $nameParts[0];
         }
 
         $normalizedFullName = $this->normalizer->normalizeName($rawFull);

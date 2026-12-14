@@ -1,0 +1,123 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Zero-dependency self-test runner for SFDupeScan (PHP 8.2+).
+ * Runs directly via `php bin/selftest` — no Composer, no vendor/,
+ * no ext-openssl, and no ext-mbstring required.
+ */
+
+$projectRoot = dirname(__DIR__);
+require $projectRoot . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . 'bootstrap.php';
+
+use SfDupeScan\Config\CustomFieldRule;
+use SfDupeScan\Config\CustomMatchMode;
+use SfDupeScan\Config\ProfileRepository;
+use SfDupeScan\Config\RuleEffect;
+use SfDupeScan\Config\ScanConfig;
+use SfDupeScan\Csv\CsvStreamReader;
+use SfDupeScan\Domain\Address;
+use SfDupeScan\Domain\IssueCode;
+use SfDupeScan\Domain\SalesforceObjectType;
+use SfDupeScan\Engine\ScannerEngine;
+use SfDupeScan\Export\CsvReportExporter;
+use SfDupeScan\Export\JsonReportExporter;
+use SfDupeScan\Normalization\SalesforceIdHelper;
+use SfDupeScan\Normalization\ValueNormalizer;
+
+$passed = 0;
+$failed = 0;
+
+$assert = static function (bool $condition, string $label) use (&$passed, &$failed): void {
+    if ($condition) {
+        $passed++;
+        fwrite(STDOUT, "  [PASS] {$label}\n");
+    } else {
+        $failed++;
+        fwrite(STDERR, "  [FAIL] {$label}\n");
+    }
+};
+
+fwrite(STDOUT, sprintf("SFDupeScan Standalone Self-Test (PHP %s)\n", PHP_VERSION));
+
+// 1. Normalization
+$norm = new ValueNormalizer();
+$assert($norm->normalizeCompany('Acme Cloud, Inc.') === 'acme cloud', 'Company suffix stripping (Inc.)');
+$assert($norm->normalizeCompany('Initech, L.L.C.') === 'initech', 'Company suffix stripping (L.L.C.)');
+$assert($norm->normalizePhone('+1 (415) 555-0192 ext 44') === '4155550192', 'Phone normalization');
+$email = $norm->normalizeEmail('Sarah.Chen+Webinar@AcmeCloud.IO', true);
+$assert($email !== null && $email->normalized === 'sarah.chen@acmecloud.io' && !$email->isFreeProvider, 'Email +tag normalization');
+$assert($norm->extractDomain('https://www.AcmeCloud.IO:443/path') === 'acmecloud.io', 'Domain extraction via parse_url');
+$assert(!$norm->isValidWebsiteUrl('not a valid url') && !$norm->isValidWebsiteUrl('https://bad..domain.com'), 'Invalid website URL rejection');
+$addr = $norm->normalizeAddress(new Address('100 Market St., Ste 400', 'San Francisco', 'CA', '94105-1234', 'USA'));
+$assert($addr->street === '100 market street suite 400' && $addr->postalCode === '94105', 'Address & ZIP+4 normalization');
+
+// 2. Salesforce IDs
+$assert(SalesforceIdHelper::toCanonical18('00Q5f00000A1b2C') === '00Q5f00000A1b2CEAR', '15-char to 18-char Salesforce ID checksum');
+$assert(!SalesforceIdHelper::isValid('00Q5f00000A1b2CXXX'), 'Invalid 18-char checksum rejected');
+$assert(SalesforceIdHelper::looksStaleOrPlaceholder('00Q000000000000AAA'), 'Stale placeholder ID detection');
+
+// 3. Streaming CSV + UTF-8 BOM + Multiline Quotes
+$reader = new CsvStreamReader();
+$info = $reader->inspect($projectRoot . '/fixtures/leads_sample.csv', 3);
+$assert($info['headers'][0] === 'Id' && count($info['sample_rows']) === 3, 'CSV header inspection strips UTF-8 BOM');
+
+// 4. Profiles (JSON & YAML)
+$profiles = new ProfileRepository($projectRoot . '/profiles');
+$leadConfig = $profiles->loadBySlug('default-leads');
+$yamlConfig = $profiles->loadFromPath($projectRoot . '/fixtures/custom_profile.yaml');
+$assert($leadConfig->objectType === SalesforceObjectType::Lead && count($leadConfig->customRules) === 3, 'Load JSON rule profile');
+$assert($yamlConfig->name === 'YAML Custom Leads Profile' && count($yamlConfig->customRules) === 2, 'Load YAML rule profile');
+
+// 5. End-to-End Scans on Fixtures
+$engine = new ScannerEngine();
+$leadResult = $engine->scanFile($projectRoot . '/fixtures/leads_sample.csv', $leadConfig);
+$assert($leadResult->stats->totalRows === 12 && $leadResult->stats->flaggedPairs >= 4, 'Leads fixture duplicate detection');
+$issueCodes = array_map(static fn ($i): IssueCode => $i->code, $leadResult->qualityIssues);
+$assert(in_array(IssueCode::DuplicateSalesforceId, $issueCodes, true), 'Leads fixture duplicate 15/18 ID flagged');
+$assert(in_array(IssueCode::MalformedEmail, $issueCodes, true), 'Leads fixture malformed email flagged');
+
+$acctResult = $engine->scanFile($projectRoot . '/fixtures/accounts_sample.csv', $profiles->loadBySlug('accounts-b2b'));
+$assert($acctResult->detectedObjectType === SalesforceObjectType::Account && $acctResult->stats->highConfidencePairs >= 2, 'Accounts fixture detection & numeric proximity');
+
+$contactResult = $engine->scanFile($projectRoot . '/fixtures/contacts_sample.csv', $profiles->loadBySlug('contacts-strict'));
+$assert($contactResult->detectedObjectType === SalesforceObjectType::Contact && $contactResult->stats->flaggedPairs >= 2, 'Contacts fixture detection');
+
+// 6. Custom penalty rule check
+$customPenaltyConfig = new ScanConfig(
+    customRules: [
+        new CustomFieldRule('Do_Not_Merge_Tag__c', CustomMatchMode::NormalizedExact, 30.0, RuleEffect::Penalize),
+    ],
+);
+$penaltyScan = $engine->scanFile($projectRoot . '/fixtures/leads_sample.csv', $customPenaltyConfig);
+$hasPenalty = false;
+foreach ($penaltyScan->pairs as $p) {
+    foreach ($p->breakdown as $b) {
+        if ($b->isPenalty && $b->points < 0) {
+            $hasPenalty = true;
+        }
+    }
+}
+$assert($hasPenalty, 'Custom field penalty rule applied');
+
+// 7. CSV Formula Injection Neutralization & JSON Export
+$assert(CsvReportExporter::neutralizeCell('  =1+1') === "'  =1+1", 'CSV injection neutralization (leading whitespace)');
+$assert(CsvReportExporter::neutralizeCell("\n=CMD|calc") === "'\n=CMD|calc", 'CSV injection neutralization (leading newline)');
+$assert(CsvReportExporter::neutralizeCell('Acme Corp') === 'Acme Corp', 'Benign CSV cell preserved');
+
+$mem = fopen('php://memory', 'w+b');
+if ($mem !== false) {
+    (new CsvReportExporter())->writeToStream($leadResult, $mem, 'all');
+    rewind($mem);
+    $csvBytes = strlen((string) stream_get_contents($mem));
+    fclose($mem);
+    $assert($csvBytes > 500, 'Streaming CSV export');
+}
+
+$jsonOut = (new JsonReportExporter())->encode($leadResult, false);
+$assert(str_contains($jsonOut, '"total_rows":12'), 'JSON report export');
+
+fwrite(STDOUT, sprintf("\nSummary: %d passed, %d failed\n", $passed, $failed));
+exit($failed > 0 ? 1 : 0);

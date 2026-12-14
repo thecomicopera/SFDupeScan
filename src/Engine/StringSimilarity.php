@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Engine;
 
-use NoDiscard;
-
 /**
  * Pure string and numeric similarity primitives (Levenshtein, similar_text, token Jaccard).
  */
 final readonly class StringSimilarity
 {
-    #[NoDiscard]
     public static function levenshteinRatio(string $a, string $b): float
     {
         if ($a === '' && $b === '') {
@@ -35,7 +32,6 @@ final readonly class StringSimilarity
         return max(0.0, 1.0 - ($distance / $maxLen));
     }
 
-    #[NoDiscard]
     public static function similarTextRatio(string $a, string $b): float
     {
         if ($a === '' && $b === '') {
@@ -54,7 +50,6 @@ final readonly class StringSimilarity
         return max(0.0, min(1.0, $percent / 100.0));
     }
 
-    #[NoDiscard]
     public static function tokenJaccard(string $a, string $b): float
     {
         if ($a === '' || $b === '') {
@@ -78,7 +73,6 @@ final readonly class StringSimilarity
      * Blended similarity metric combining Levenshtein, similar_text, and token overlap.
      * Handles both character typos ("Jonh" vs "John") and token swaps ("Doe Jane" vs "Jane Doe").
      */
-    #[NoDiscard]
     public static function combined(string $a, string $b): float
     {
         if ($a === '' || $b === '') {
@@ -102,7 +96,6 @@ final readonly class StringSimilarity
         return max(0.0, min(1.0, max($blended, $sortedSim)));
     }
 
-    #[NoDiscard]
     public static function parseNumeric(string $raw): ?float
     {
         $cleaned = trim($raw);

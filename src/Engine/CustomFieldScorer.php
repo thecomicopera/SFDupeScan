@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Engine;
 
-use NoDiscard;
 use SfDupeScan\Config\CustomFieldRule;
 use SfDupeScan\Config\CustomMatchMode;
 use SfDupeScan\Config\RuleEffect;
@@ -22,7 +21,6 @@ final readonly class CustomFieldScorer
     ) {
     }
 
-    #[NoDiscard]
     public function evaluate(CustomFieldRule $rule, IndexedRecord $left, IndexedRecord $right): ?ScoreBreakdownItem
     {
         if ($rule->weight <= 0.0) {

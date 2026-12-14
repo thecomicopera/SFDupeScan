@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace SfDupeScan\Csv;
 
 use Generator;
-use NoDiscard;
 use RuntimeException;
 
 /**
@@ -15,7 +14,7 @@ use RuntimeException;
  */
 final readonly class CsvStreamReader
 {
-    private const string UTF8_BOM = "\xEF\xBB\xBF";
+    private const UTF8_BOM = "\xEF\xBB\xBF";
 
     public function __construct(
         private string $delimiter = ',',
@@ -28,7 +27,6 @@ final readonly class CsvStreamReader
      *
      * @return array{headers: list<string>, sample_rows: list<array<string, string>>}
      */
-    #[NoDiscard]
     public function inspect(string $filePath, int $sampleLimit = 5): array
     {
         $handle = $this->openHandle($filePath);

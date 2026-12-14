@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Export;
 
-use NoDiscard;
 use RuntimeException;
 use SfDupeScan\Domain\ScanResult;
 
@@ -343,7 +342,6 @@ final readonly class CsvReportExporter
      * Neutralizes direct formula triggers (=, +, -, @, |), leading control characters (\t, \r, \n),
      * and leading ASCII/Unicode whitespace followed by a formula trigger.
      */
-    #[NoDiscard]
     public static function neutralizeCell(string $value): string
     {
         if ($value === '') {

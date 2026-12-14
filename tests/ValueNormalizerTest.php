@@ -67,15 +67,18 @@ final class ValueNormalizerTest extends TestCase
         self::assertFalse($invalid->isValidSyntax);
     }
 
-    public function testExtractsDomainsUsingPhp85UriExtension(): void
+    public function testExtractsAndValidatesWebsiteDomains(): void
     {
         self::assertSame('acmecloud.io', $this->normalizer->extractDomain('https://www.AcmeCloud.IO/pricing?ref=sf'));
         self::assertSame('globex.com', $this->normalizer->extractDomain('globex.com/enterprise'));
         self::assertSame('initech.io', $this->normalizer->extractDomain('http://WWW.INITECH.IO:8080/'));
         self::assertSame('acmecloud.io', $this->normalizer->extractDomain('alice@acmecloud.io'));
         self::assertSame('', $this->normalizer->extractDomain('not a valid url'));
+        self::assertSame('', $this->normalizer->extractDomain('https://bad..domain.com'));
+        self::assertSame('', $this->normalizer->extractDomain('localhost'));
         self::assertTrue($this->normalizer->isValidWebsiteUrl('https://acmecloud.io'));
         self::assertFalse($this->normalizer->isValidWebsiteUrl('not a valid url'));
+        self::assertFalse($this->normalizer->isValidWebsiteUrl('https://bad..domain.com'));
     }
 
     public function testNormalizesAddresses(): void

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Config;
 
-use NoDiscard;
-
 /**
  * Configurable point weights for standard duplicate scoring criteria.
  * Default weights sum to 100 points.
@@ -52,7 +50,6 @@ final readonly class ScoringWeights
     /**
      * @param array<string, mixed> $data
      */
-    #[NoDiscard]
     public static function fromArray(array $data): self
     {
         return new self(

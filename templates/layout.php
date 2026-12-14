@@ -37,7 +37,7 @@ $bootstrapJson = json_encode([
         <span class="brand-mark" aria-hidden="true">SF</span>
         <div>
           <h1 class="brand-title">SFDupeScan</h1>
-          <p class="brand-subtitle">Salesforce CSV Duplicate &amp; Data-Quality Scanner · PHP 8.5</p>
+          <p class="brand-subtitle">Salesforce CSV Duplicate &amp; Data-Quality Scanner · PHP 8.2+</p>
         </div>
       </div>
       <div class="header-meta">

@@ -16,7 +16,7 @@ if (PHP_SAPI === 'cli-server') {
 }
 
 $projectRoot = dirname(__DIR__);
-require $projectRoot . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php';
+require $projectRoot . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . 'bootstrap.php';
 
 $app = new WebApplication($projectRoot);
 $app->handleRequest();

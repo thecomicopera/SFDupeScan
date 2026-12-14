@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Engine;
 
-use NoDiscard;
 use SfDupeScan\Config\ScanConfig;
 use SfDupeScan\Domain\Address;
 use SfDupeScan\Domain\ConfidenceLevel;
@@ -28,7 +27,6 @@ final readonly class DuplicateScorer
     /**
      * @param list<string> $matchedBlockingKeys
      */
-    #[NoDiscard]
     public function score(
         IndexedRecord $left,
         IndexedRecord $right,

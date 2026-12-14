@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace SfDupeScan\Config;
 
 use JsonException;
-use NoDiscard;
 use RuntimeException;
 
 /**
@@ -23,7 +22,6 @@ final readonly class ProfileRepository
      *
      * @return list<array{slug: string, name: string, description: string, object_type: string, custom_rule_count: int, config: array<string, mixed>}>
      */
-    #[NoDiscard]
     public function listProfiles(): array
     {
         if (!is_dir($this->profilesDirectory)) {
@@ -58,7 +56,6 @@ final readonly class ProfileRepository
         return $profiles;
     }
 
-    #[NoDiscard]
     public function loadBySlug(string $slug): ScanConfig
     {
         $safeSlug = self::sanitizeSlug($slug);
@@ -71,7 +68,6 @@ final readonly class ProfileRepository
         return $this->loadFromPath($path);
     }
 
-    #[NoDiscard]
     public function loadFromPath(string $path): ScanConfig
     {
         if (!is_file($path)) {
@@ -107,7 +103,6 @@ final readonly class ProfileRepository
     /**
      * Save a ScanConfig profile as JSON and return the sanitized slug.
      */
-    #[NoDiscard]
     public function save(string $slugOrName, ScanConfig $config): string
     {
         if (!is_dir($this->profilesDirectory) && !mkdir($this->profilesDirectory, 0775, true) && !is_dir($this->profilesDirectory)) {
@@ -142,14 +137,11 @@ final readonly class ProfileRepository
         return unlink($path);
     }
 
-    #[NoDiscard]
     public static function sanitizeSlug(string $input): string
     {
-        $slug = $input
-            |> trim(...)
-            |> strtolower(...)
-            |> (static fn (string $s): string => preg_replace('/[^a-z0-9_-]+/', '-', $s) ?? $s)
-            |> (static fn (string $s): string => trim($s, '-_'));
+        $slug = strtolower(trim($input));
+        $slug = preg_replace('/[^a-z0-9_-]+/', '-', $slug) ?? $slug;
+        $slug = trim($slug, '-_');
 
         if ($slug === '') {
             throw new RuntimeException('Profile slug must contain at least one alphanumeric character.');

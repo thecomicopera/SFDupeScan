@@ -1,10 +1,16 @@
 # SFDupeScan
 
-A Salesforce CSV duplicate and data-quality scanner (Web UI + CLI) targeting **PHP 8.5.13** with strict typing (`declare(strict_types=1)`), streaming CSV I/O, multi-pass blocking, weighted duplicate scoring, custom field scoring rules, and reusable JSON/YAML profiles.
+A **zero-dependency** Salesforce CSV duplicate and data-quality scanner (Web UI + CLI) for **PHP 8.2+** with strict typing (`declare(strict_types=1)`), streaming CSV I/O, multi-pass blocking, weighted duplicate scoring, custom field scoring rules, and reusable JSON/YAML profiles.
+
+## Minimal-Dependency Deployment
+
+- **Runtime requirement**: Only **PHP 8.2+** (tested on PHP 8.2–8.5).
+- **Zero third-party runtime packages**: Ships with a built-in PSR-4 autoloader ([src/bootstrap.php](src/bootstrap.php)).
+- **No Composer, `vendor/`, `ext-openssl`, `ext-mbstring`, `ext-uri`, or Node.js required** to deploy or run the Web UI, CLI scanner, or standalone self-test.
+- `ext-mbstring` and `ext-iconv` are used opportunistically if installed, with clean built-in fallbacks.
 
 ## Highlights
 
-- **Modern PHP 8.5 Architecture**: Uses the pipe operator (`|>`), `#[NoDiscard]`, native PHP 8.5 `ext-uri` (`Uri\WhatWg\Url` / `Uri\Rfc3986\Uri`) for website domain parsing, `array_first()` / `array_last()`, `readonly` classes, and backed enums.
 - **Streaming CSV Processing**: Uses `fgetcsv(..., escape: '')` / `fputcsv(..., escape: '')` to stream uploads and exports cleanly—handling UTF-8 BOMs, RFC 4180 quoted multiline fields, and 15-character / 18-character Salesforce IDs (with full checksum canonicalization).
 - **Sub-Quadratic Blocking Engine**: Generates multi-pass blocking keys (Salesforce 15-char ID, normalized email, corporate email/website domain excluding free providers like Gmail, phone last-7 & prefix, 3-char name/company prefixes, postal code, and custom-field keys) with super-block protection to avoid $O(N^2)$ comparisons.
 - **Weighted Scoring & Data-Quality Checks**:
@@ -15,25 +21,17 @@ A Salesforce CSV duplicate and data-quality scanner (Web UI + CLI) targeting **P
   - Match any CSV header (e.g., `Custom_External_ID__c`, `Annual_ARR__c`, `Do_Not_Merge_Tag__c`) using `exact`, `normalized_exact`, `fuzzy`, `numeric_proximity`, or `contains`, with `boost` (`+`) or `penalize` (`-`) effects.
   - Save, reload, and delete JSON rule profiles in `profiles/` (and load `.json` or `.yaml` profiles from CLI).
 
-## Quick Start
+## Quick Start (No Composer or OpenSSL Needed)
 
-### 1. Install Dev Dependencies (PHPUnit & PHPStan)
-
-```bash
-composer install
-```
-
-### 2. Run the Web UI
+### 1. Run the Web UI
 
 ```bash
-composer serve
-# or:
 php -S 127.0.0.1:8085 -t public public/index.php
 ```
 
-Open `http://127.0.0.1:8085` in your browser. You can upload any Salesforce CSV export or pick one of the bundled fixtures (`leads_sample.csv`, `contacts_sample.csv`, `accounts_sample.csv`) to test immediately.
+Open `http://127.0.0.1:8085` in your browser. Upload any Salesforce CSV export or pick one of the bundled fixtures (`leads_sample.csv`, `contacts_sample.csv`, `accounts_sample.csv`) to test immediately.
 
-### 3. Run the CLI Scanner
+### 2. Run the CLI Scanner
 
 ```bash
 # List saved rule profiles
@@ -52,9 +50,19 @@ php bin/sf-dupescan scan fixtures/leads_sample.csv \
   --custom-rule=Territory_Code__c:exact:10:boost
 ```
 
-### 4. Run Tests & Static Analysis
+### 3. Verify Your Deployment
 
 ```bash
+# Zero-dependency standalone self-test (no Composer, OpenSSL, or mbstring needed)
+php bin/selftest
+```
+
+### 4. Optional Development Tools (PHPUnit & PHPStan)
+
+If you have Composer (with `ext-openssl`) and `ext-mbstring` installed locally for development:
+
+```bash
+composer install
 composer test
 composer stan
 ```

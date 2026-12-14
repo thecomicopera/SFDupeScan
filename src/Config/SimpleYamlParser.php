@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SfDupeScan\Config;
 
-use NoDiscard;
 use RuntimeException;
 
 /**
@@ -16,7 +15,6 @@ final readonly class SimpleYamlParser
     /**
      * @return array<string, mixed>
      */
-    #[NoDiscard]
     public static function parse(string $yaml): array
     {
         $lines = preg_split('/\r\n|\r|\n/', $yaml);

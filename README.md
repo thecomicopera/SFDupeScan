@@ -12,7 +12,7 @@ A **zero-dependency** Salesforce CSV duplicate and data-quality scanner (Web UI 
 ## Highlights
 
 - **Streaming CSV Processing**: Uses `fgetcsv(..., escape: '')` / `fputcsv(..., escape: '')` to stream uploads and exports cleanly—handling UTF-8 BOMs, RFC 4180 quoted multiline fields, and 15-character / 18-character Salesforce IDs (with full checksum canonicalization).
-- **Sub-Quadratic Blocking Engine**: Generates multi-pass blocking keys (Salesforce 15-char ID, normalized email, corporate email/website domain excluding free providers like Gmail, phone last-7 & prefix, 3-char name/company prefixes, postal code, and custom-field keys) with super-block protection to avoid $O(N^2)$ comparisons.
+- **Sub-Quadratic Blocking Engine**: Generates multi-pass blocking keys (Salesforce 15-char ID, normalized email, corporate email/website domain excluding free providers like Gmail, phone last-7 & prefix, 3-char name/company prefixes, postal code, and custom-field keys) with super-block protection to avoid $O(N^2)$ comparisons. AKA, if you have a bunch of exact matches, dont bother comparing against each one.
 - **Weighted Scoring & Data-Quality Checks**:
   - Scores candidate pairs on a 0–100 scale across Email/Domain, Name/Company (Levenshtein + `similar_text` + token overlap), Phone, Mailing/Billing Address, and Salesforce ID match.
   - Flags missing required fields, malformed emails/phones/URLs, invalid/stale/mismatched/duplicate Salesforce IDs, whitespace anomalies, and case anomalies.
